@@ -111,7 +111,7 @@
   ],
   "devDependencies": {
     "@babel/cli": "7.13.16",
-    "@babel/core": "7.14.0",
+    "@babel/core": "7.26.10",
     "@babel/plugin-proposal-class-properties": "7.13.0",
     "@babel/plugin-proposal-object-rest-spread": "7.13.8",
     "@babel/plugin-syntax-dynamic-import": "7.8.3",
@@ -194,6 +194,7 @@
     "react-dom": ">=16.9.0"
   },
   "resolutions": {
-    "esbuild": "0.14.54"
+    "esbuild": "0.14.54",
+    "enzyme/cheerio": "1.0.0-rc.12"
   }
 }
