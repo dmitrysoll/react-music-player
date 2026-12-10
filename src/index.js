@@ -1582,7 +1582,7 @@ export default class ReactJkMusicPlayer extends PureComponent {
   }
 
   audioTimeUpdate = () => {
-    const { currentTime } = this.audio
+    const { position: currentTime } = this.getLocalAudioAdapter().getState()
     this.setState({ currentTime })
     // Drive the lyric position from the audio's real clock. This is the single
     // source of truth, so the display self-corrects after seeks and buffering
@@ -1600,7 +1600,7 @@ export default class ReactJkMusicPlayer extends PureComponent {
   }
 
   onAudioVolumeChange = () => {
-    const { volume } = this.audio
+    const { gain: volume } = this.getLocalAudioAdapter().getState()
     const { currentVolumeFade, currentAudioVolume } = this.state
     if (
       currentVolumeFade !== VOLUME_FADE.NONE ||
@@ -1853,6 +1853,19 @@ export default class ReactJkMusicPlayer extends PureComponent {
     bind = true,
   ) => {
     const { once } = this.props
+
+    if (target && target === this.audio) {
+      const adapter = this.getLocalAudioAdapter()
+
+      if (bind) {
+        adapter.bindEvents(eventsNames, once)
+      } else {
+        adapter.unbindEvents(eventsNames)
+      }
+
+      return
+    }
+
     for (const name in eventsNames) {
       const _events = eventsNames[name]
       if (target) {

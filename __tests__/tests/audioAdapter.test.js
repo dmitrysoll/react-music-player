@@ -156,3 +156,84 @@ describe('LocalAudioAdapter', () => {
     expect(adapter.subscriptions.size).toBe(0)
   })
 })
+
+describe('LocalAudioAdapter event binding', () => {
+  let audio
+  let adapter
+
+  beforeEach(() => {
+    audio = document.createElement('audio')
+    adapter = new LocalAudioAdapter(audio)
+  })
+
+  afterEach(() => {
+    adapter.destroy()
+  })
+
+  it('binds native audio events', () => {
+    const handler = jest.fn()
+    adapter.bindEvents({ play: handler })
+    audio.dispatchEvent(new Event('play'))
+    expect(handler).toHaveBeenCalledTimes(1)
+  })
+
+  it('preserves the original event object', () => {
+    const handler = jest.fn()
+    const event = new Event('error')
+    adapter.bindEvents({ error: handler })
+    audio.dispatchEvent(event)
+    expect(handler).toHaveBeenCalledWith(event)
+  })
+
+  it('does not duplicate identical event handlers', () => {
+    const handler = jest.fn()
+    adapter.bindEvents({ play: handler })
+    adapter.bindEvents({ play: handler })
+    audio.dispatchEvent(new Event('play'))
+    expect(handler).toHaveBeenCalledTimes(1)
+  })
+
+  it('supports once for the play event', () => {
+    const handler = jest.fn()
+    adapter.bindEvents({ play: handler }, true)
+    audio.dispatchEvent(new Event('play'))
+    audio.dispatchEvent(new Event('play'))
+    expect(handler).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps other events active when once is enabled', () => {
+    const handler = jest.fn()
+    adapter.bindEvents({ pause: handler }, true)
+    audio.dispatchEvent(new Event('pause'))
+    audio.dispatchEvent(new Event('pause'))
+    expect(handler).toHaveBeenCalledTimes(2)
+  })
+
+  it('removes registered event handlers', () => {
+    const handler = jest.fn()
+    adapter.bindEvents({ timeupdate: handler })
+    adapter.unbindEvents({ timeupdate: handler })
+    audio.dispatchEvent(new Event('timeupdate'))
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('supports binding again after unbinding', () => {
+    const handler = jest.fn()
+    adapter.bindEvents({ play: handler })
+    adapter.unbindEvents({ play: handler })
+    adapter.bindEvents({ play: handler })
+    audio.dispatchEvent(new Event('play'))
+    expect(handler).toHaveBeenCalledTimes(1)
+  })
+
+  it('removes all event handlers on destroy', () => {
+    const play = jest.fn()
+    const pause = jest.fn()
+    adapter.bindEvents({ play, pause })
+    adapter.destroy()
+    audio.dispatchEvent(new Event('play'))
+    audio.dispatchEvent(new Event('pause'))
+    expect(play).not.toHaveBeenCalled()
+    expect(pause).not.toHaveBeenCalled()
+  })
+})

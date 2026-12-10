@@ -6,6 +6,7 @@ export default class LocalAudioAdapter {
 
     this.audio = audio
     this.subscriptions = new Set()
+    this.eventBindings = new Map()
   }
 
   play() {
@@ -45,6 +46,36 @@ export default class LocalAudioAdapter {
     }
   }
 
+  bindEvents(events, once = false) {
+    Object.entries(events).forEach(([name, handler]) => {
+      if (!this.eventBindings.has(name)) {
+        this.eventBindings.set(name, new Set())
+      }
+
+      this.audio.addEventListener(name, handler, {
+        once: !!(once && name === 'play'),
+      })
+
+      this.eventBindings.get(name).add(handler)
+    })
+  }
+
+  unbindEvents(events) {
+    Object.entries(events).forEach(([name, handler]) => {
+      this.audio.removeEventListener(name, handler)
+
+      const handlers = this.eventBindings.get(name)
+
+      if (handlers) {
+        handlers.delete(handler)
+
+        if (!handlers.size) {
+          this.eventBindings.delete(name)
+        }
+      }
+    })
+  }
+
   subscribe(listener) {
     const events = [
       'play',
@@ -78,6 +109,14 @@ export default class LocalAudioAdapter {
   }
 
   destroy() {
+    this.eventBindings.forEach((handlers, name) => {
+      handlers.forEach((handler) => {
+        this.audio.removeEventListener(name, handler)
+      })
+    })
+
+    this.eventBindings.clear()
+
     this.subscriptions.forEach((unsubscribe) => {
       unsubscribe()
     })
