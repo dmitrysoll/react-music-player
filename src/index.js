@@ -212,7 +212,10 @@ export default class ReactJkMusicPlayer extends PureComponent {
     const { duration } =
       audioLists.find((audio) => audio[PLAYER_KEY] === playId) || {}
 
-    return Math.max(Number(duration) || this.audio.duration || 0, 0)
+    return Math.max(
+      Number(duration) || this.getLocalAudioAdapter().getState().duration || 0,
+      0,
+    )
   }
 
   get isAudioCanPlay() {
@@ -1074,7 +1077,9 @@ export default class ReactJkMusicPlayer extends PureComponent {
   }
 
   setAudioVolume = (volumeBarValue) => {
-    this.audio.volume = this.getListeningVolume(volumeBarValue)
+    this.getLocalAudioAdapter().setVolume(
+      this.getListeningVolume(volumeBarValue),
+    )
     this.setState({
       currentAudioVolume: volumeBarValue,
       soundValue: volumeBarValue,
@@ -1273,7 +1278,7 @@ export default class ReactJkMusicPlayer extends PureComponent {
         const { fadeInterval: fadeOutInterval, updateIntervalEndVolume } =
           adjustVolume(
             this.audio,
-            this.audio.volume,
+            this.getLocalAudioAdapter().getState().gain,
             0,
             {
               duration: fadeOut,
@@ -1287,7 +1292,9 @@ export default class ReactJkMusicPlayer extends PureComponent {
                 updateIntervalEndVolume: undefined,
               })
               // Restore volume so slider does not reset to zero
-              this.audio.volume = this.getListeningVolume(this.state.soundValue)
+              this.getLocalAudioAdapter().setVolume(
+                this.getListeningVolume(this.state.soundValue),
+              )
             },
           )
 
@@ -1298,7 +1305,9 @@ export default class ReactJkMusicPlayer extends PureComponent {
       } else {
         this.setState({ currentVolumeFade: VOLUME_FADE.IN })
         // Start volume may not be 0 if interrupting a fade-out
-        const startVolume = isCurrentlyFading ? this.audio.volume : 0
+        const startVolume = isCurrentlyFading
+          ? this.getLocalAudioAdapter().getState().gain
+          : 0
         const endVolume = this.getListeningVolume(this.state.soundValue)
         const { fadeInterval: fadeInInterval, updateIntervalEndVolume } =
           adjustVolume(
@@ -1315,7 +1324,9 @@ export default class ReactJkMusicPlayer extends PureComponent {
                 updateIntervalEndVolume: undefined,
               })
               // It's possible that the volume level in the UI has changed since beginning of fade
-              this.audio.volume = this.getListeningVolume(this.state.soundValue)
+              this.getLocalAudioAdapter().setVolume(
+                this.getListeningVolume(this.state.soundValue),
+              )
             },
           )
 
@@ -1327,7 +1338,7 @@ export default class ReactJkMusicPlayer extends PureComponent {
           },
           () => {
             if (fadeInInterval) {
-              this.audio.volume = startVolume
+              this.getLocalAudioAdapter().setVolume(startVolume)
             }
             this.loadAndPlayAudio()
           },
@@ -1504,7 +1515,7 @@ export default class ReactJkMusicPlayer extends PureComponent {
 
       // 单曲循环
       case PLAY_MODE.singleLoop:
-        this.audio.currentTime = 0
+        this.getLocalAudioAdapter().seek(0)
         this.audioListsPlay(playId, true)
         break
 
@@ -1555,8 +1566,11 @@ export default class ReactJkMusicPlayer extends PureComponent {
 
   onPlayPrevAudio = () => {
     const { restartCurrentOnPrev } = this.props
-    if (restartCurrentOnPrev && this.audio.currentTime > 1) {
-      this.audio.currentTime = 0
+    if (
+      restartCurrentOnPrev &&
+      this.getLocalAudioAdapter().getState().position > 1
+    ) {
+      this.getLocalAudioAdapter().seek(0)
       return
     }
 
@@ -1606,7 +1620,7 @@ export default class ReactJkMusicPlayer extends PureComponent {
 
   onProgressChange = (currentTime) => {
     if (this.audio) {
-      this.audio.currentTime = currentTime
+      this.getLocalAudioAdapter().seek(currentTime)
     }
     // Reposition the lyric while scrubbing: timeupdate does not fire when the
     // audio is paused, so without this the panel would freeze on the old line.
@@ -1620,7 +1634,7 @@ export default class ReactJkMusicPlayer extends PureComponent {
       return
     }
     if (this.audio) {
-      this.audio.currentTime = currentTime
+      this.getLocalAudioAdapter().seek(currentTime)
     }
     // Reposition the lyric to the seek target now. While playing, the next
     // timeupdate would also do this, but timeupdate does not fire while paused.
@@ -1638,10 +1652,10 @@ export default class ReactJkMusicPlayer extends PureComponent {
     this.setState(
       {
         soundValue: 0,
-        currentAudioVolume: this.audio.volume,
+        currentAudioVolume: this.getLocalAudioAdapter().getState().gain,
       },
       () => {
-        this.audio.volume = 0
+        this.getLocalAudioAdapter().setVolume(0)
       },
     )
   }
@@ -2015,7 +2029,9 @@ export default class ReactJkMusicPlayer extends PureComponent {
     // (empty before the first line). Seeding lines[0] unconditionally would show
     // a line that isn't active yet when loaded paused or re-inited mid-playback.
     this.setState({ currentLyric: '' })
-    this.lyric.update((this.audio ? this.audio.currentTime : 0) * 1000)
+    this.lyric.update(
+      (this.audio ? this.getLocalAudioAdapter().getState().position : 0) * 1000,
+    )
   }
 
   onLyricChange = ({ lineNum, txt }) => {
@@ -2299,15 +2315,22 @@ export default class ReactJkMusicPlayer extends PureComponent {
       navigator.mediaSession.setActionHandler('pause', this.onTogglePlay)
       navigator.mediaSession.setActionHandler('seekbackward', (details) => {
         const skipTime = details.seekOffset || defaultSkipTime
-        this.audio.currentTime = Math.max(this.audio.currentTime - skipTime, 0)
+        this.getLocalAudioAdapter().seek(
+          Math.max(
+            this.getLocalAudioAdapter().getState().position - skipTime,
+            0,
+          ),
+        )
         this.props.onAudioSeeked &&
           this.props.onAudioSeeked(this.getBaseAudioInfo())
       })
       navigator.mediaSession.setActionHandler('seekforward', (details) => {
         const skipTime = details.seekOffset || defaultSkipTime
-        this.audio.currentTime = Math.min(
-          this.audio.currentTime + skipTime,
-          this.audioDuration,
+        this.getLocalAudioAdapter().seek(
+          Math.min(
+            this.getLocalAudioAdapter().getState().position + skipTime,
+            this.audioDuration,
+          ),
         )
         this.props.onAudioSeeked &&
           this.props.onAudioSeeked(this.getBaseAudioInfo())
@@ -2328,7 +2351,7 @@ export default class ReactJkMusicPlayer extends PureComponent {
             this.audio.fastSeek(event.seekTime)
             return
           }
-          this.audio.currentTime = event.seekTime
+          this.getLocalAudioAdapter().seek(event.seekTime)
           this.updateMediaSessionPositionState()
         })
       } catch (error) {
@@ -2504,7 +2527,14 @@ export default class ReactJkMusicPlayer extends PureComponent {
   }
 
   componentWillUnmount() {
-    this.unInstallPlayer()
+    try {
+      this.unInstallPlayer()
+    } finally {
+      if (this.localAudioAdapter) {
+        this.localAudioAdapter.destroy()
+        this.localAudioAdapter = null
+      }
+    }
   }
 
   componentDidMount() {
