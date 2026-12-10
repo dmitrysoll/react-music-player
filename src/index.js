@@ -14,6 +14,7 @@ import React, { cloneElement, createRef, PureComponent } from 'react'
 import { createPortal } from 'react-dom'
 import Draggable from 'react-draggable'
 import Sortable, { Swap } from 'sortablejs'
+import LocalAudioAdapter from './audio/LocalAudioAdapter'
 import AudioListsPanel from './components/AudioListsPanel'
 import CircleProcessBar from './components/CircleProcessBar'
 import {
@@ -221,10 +222,8 @@ export default class ReactJkMusicPlayer extends PureComponent {
   }
 
   get iconMap() {
-    // eslint-disable-next-line react/no-this-in-sfc
-    const Spin = () => (
-      <span className="loading group">{this.props.icon.loading}</span>
-    )
+    const { loading } = this.props.icon
+    const Spin = () => <span className="loading group">{loading}</span>
     return { ...DEFAULT_ICON, ...this.props.icon, loading: <Spin /> }
   }
 
@@ -232,6 +231,22 @@ export default class ReactJkMusicPlayer extends PureComponent {
     super(props)
 
     this.audio = null
+    this.localAudioAdapter = null
+
+    this.getLocalAudioAdapter = () => {
+      if (
+        !this.localAudioAdapter ||
+        this.localAudioAdapter.audio !== this.audio
+      ) {
+        if (this.localAudioAdapter) {
+          this.localAudioAdapter.destroy()
+        }
+
+        this.localAudioAdapter = new LocalAudioAdapter(this.audio)
+      }
+
+      return this.localAudioAdapter
+    }
     this.targetId = 'music-player-controller'
 
     this._PLAY_MODE_ = Object.values(PLAY_MODE)
@@ -833,8 +848,13 @@ export default class ReactJkMusicPlayer extends PureComponent {
     const playIndex = audioLists.findIndex(
       (audio) => audio[PLAYER_KEY] === playId,
     )
-    const { name, cover, musicSrc, singer, lyric = '' } =
-      audioLists[playIndex] || {}
+    const {
+      name,
+      cover,
+      musicSrc,
+      singer,
+      lyric = '',
+    } = audioLists[playIndex] || {}
 
     const loadAudio = (originMusicSrc) => {
       this.setState(
@@ -873,7 +893,7 @@ export default class ReactJkMusicPlayer extends PureComponent {
         }
         return loadAudio(musicSrc)
       }
-      return this.audio.pause()
+      return this.getLocalAudioAdapter().pause()
     }
 
     this.props.onAudioPlayTrackChange &&
@@ -894,7 +914,7 @@ export default class ReactJkMusicPlayer extends PureComponent {
   }
 
   resetAudioStatus = () => {
-    this.audio.pause()
+    this.getLocalAudioAdapter().pause()
     this.lyric && this.lyric.stop()
     this.initPlayInfo([])
     this.resetAudioPlayStatus()
@@ -989,9 +1009,8 @@ export default class ReactJkMusicPlayer extends PureComponent {
     if (this.state.musicSrc) {
       const { customDownloader } = this.props
       const baseAudioInfo = this.getBaseAudioInfo()
-      const onBeforeAudioDownload = this.props.onBeforeAudioDownload(
-        baseAudioInfo,
-      )
+      const onBeforeAudioDownload =
+        this.props.onBeforeAudioDownload(baseAudioInfo)
       let transformedDownloadAudioInfo = {}
       if (onBeforeAudioDownload && onBeforeAudioDownload.then) {
         onBeforeAudioDownload.then((info) => {
@@ -1251,28 +1270,26 @@ export default class ReactJkMusicPlayer extends PureComponent {
       ) {
         this.setState({ currentVolumeFade: VOLUME_FADE.OUT })
         // Fade in from current volume to 0
-        const {
-          fadeInterval: fadeOutInterval,
-          updateIntervalEndVolume,
-        } = adjustVolume(
-          this.audio,
-          this.audio.volume,
-          0,
-          {
-            duration: fadeOut,
-          },
-          () => {
-            this.audio.pause()
-            this.setState({
-              currentVolumeFade: VOLUME_FADE.NONE,
-              currentVolumeFadeInterval: undefined,
-              playing: false,
-              updateIntervalEndVolume: undefined,
-            })
-            // Restore volume so slider does not reset to zero
-            this.audio.volume = this.getListeningVolume(this.state.soundValue)
-          },
-        )
+        const { fadeInterval: fadeOutInterval, updateIntervalEndVolume } =
+          adjustVolume(
+            this.audio,
+            this.audio.volume,
+            0,
+            {
+              duration: fadeOut,
+            },
+            () => {
+              this.getLocalAudioAdapter().pause()
+              this.setState({
+                currentVolumeFade: VOLUME_FADE.NONE,
+                currentVolumeFadeInterval: undefined,
+                playing: false,
+                updateIntervalEndVolume: undefined,
+              })
+              // Restore volume so slider does not reset to zero
+              this.audio.volume = this.getListeningVolume(this.state.soundValue)
+            },
+          )
 
         this.setState({
           currentVolumeFadeInterval: fadeOutInterval,
@@ -1283,26 +1300,24 @@ export default class ReactJkMusicPlayer extends PureComponent {
         // Start volume may not be 0 if interrupting a fade-out
         const startVolume = isCurrentlyFading ? this.audio.volume : 0
         const endVolume = this.getListeningVolume(this.state.soundValue)
-        const {
-          fadeInterval: fadeInInterval,
-          updateIntervalEndVolume,
-        } = adjustVolume(
-          this.audio,
-          startVolume,
-          endVolume,
-          {
-            duration: fadeIn,
-          },
-          () => {
-            this.setState({
-              currentVolumeFade: VOLUME_FADE.NONE,
-              currentVolumeFadeInterval: undefined,
-              updateIntervalEndVolume: undefined,
-            })
-            // It's possible that the volume level in the UI has changed since beginning of fade
-            this.audio.volume = this.getListeningVolume(this.state.soundValue)
-          },
-        )
+        const { fadeInterval: fadeInInterval, updateIntervalEndVolume } =
+          adjustVolume(
+            this.audio,
+            startVolume,
+            endVolume,
+            {
+              duration: fadeIn,
+            },
+            () => {
+              this.setState({
+                currentVolumeFade: VOLUME_FADE.NONE,
+                currentVolumeFadeInterval: undefined,
+                updateIntervalEndVolume: undefined,
+              })
+              // It's possible that the volume level in the UI has changed since beginning of fade
+              this.audio.volume = this.getListeningVolume(this.state.soundValue)
+            },
+          )
 
         this.setState(
           {
@@ -1459,7 +1474,7 @@ export default class ReactJkMusicPlayer extends PureComponent {
       case PLAY_MODE.order:
         // 拖拽排序后 或者 正常播放 到最后一首歌 就暂停
         if (currentPlayIndex === audioListsLen - 1) {
-          this.audio.pause()
+          this.getLocalAudioAdapter().pause()
           return
         }
 
@@ -1711,13 +1726,8 @@ export default class ReactJkMusicPlayer extends PureComponent {
   }
 
   getLastPlayStatus = () => {
-    const {
-      theme,
-      defaultPlayMode,
-      playMode,
-      defaultPlayIndex,
-      playIndex,
-    } = this.props
+    const { theme, defaultPlayMode, playMode, defaultPlayIndex, playIndex } =
+      this.props
 
     const status = {
       currentTime: 0,
@@ -1744,7 +1754,7 @@ export default class ReactJkMusicPlayer extends PureComponent {
     if (!nextProps.quietUpdate || !Array.isArray(nextProps.audioLists)) {
       return false
     }
-  // Find the currently playing audio in the internal list to get its uuid
+    // Find the currently playing audio in the internal list to get its uuid
     const currentAudio =
       this.state.audioLists &&
       this.state.audioLists.find((a) => a[PLAYER_KEY] === playId)
@@ -1762,7 +1772,7 @@ export default class ReactJkMusicPlayer extends PureComponent {
 
   play = () => {
     // https://developers.google.com/web/updates/2017/06/play-request-was-interrupted
-    const playPromise = this.audio.play()
+    const playPromise = this.getLocalAudioAdapter().play()
     if (playPromise && playPromise.then) {
       playPromise
         .then(() => {
@@ -1852,8 +1862,13 @@ export default class ReactJkMusicPlayer extends PureComponent {
   _getPlayInfo = (audioLists = []) => {
     const playId = this.getPlayId(audioLists)
 
-    const { name = '', cover = '', singer = '', musicSrc = '', lyric = '' } =
-      audioLists.find((audio) => audio[PLAYER_KEY] === playId) || {}
+    const {
+      name = '',
+      cover = '',
+      singer = '',
+      musicSrc = '',
+      lyric = '',
+    } = audioLists.find((audio) => audio[PLAYER_KEY] === playId) || {}
 
     return {
       name,
@@ -2171,9 +2186,8 @@ export default class ReactJkMusicPlayer extends PureComponent {
     const currentPlayIndex = this.getCurrentPlayIndex()
     if (playIndex !== undefined && currentPlayIndex !== playIndex) {
       this.resetAudioPlayStatus().then(() => {
-        const currentPlayAudio = this.state.audioLists[
-          this.getPlayIndex(playIndex)
-        ]
+        const currentPlayAudio =
+          this.state.audioLists[this.getPlayIndex(playIndex)]
         if (currentPlayAudio && currentPlayAudio[PLAYER_KEY]) {
           this.audioListsPlay(currentPlayAudio[PLAYER_KEY], true)
         }
