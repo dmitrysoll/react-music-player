@@ -204,7 +204,62 @@ export default class ReactJkMusicPlayer extends PureComponent {
     return locale ? { ...LOCALE_CONFIG[LOCALE.en_US], ...locale } : {}
   }
 
+  reportExternalPlaybackError = (error) => {
+    if (this.props.onExternalPlaybackError) {
+      this.props.onExternalPlaybackError(error)
+    }
+  }
+
+  runExternalCommand = async (method, ...args) => {
+    try {
+      return await this.props.externalPlayback[method](...args)
+    } catch (error) {
+      this.reportExternalPlaybackError(error)
+    }
+  }
+
+  syncExternalPlayback = (snapshot) => {
+    if (this.externalUnmounted) return
+
+    const gain = Math.max(0, Math.min(1, snapshot.gain ?? 1))
+    const soundValue = this.getVolumeBarValue(gain)
+
+    this.setState({
+      playing: Boolean(snapshot.playing),
+      currentTime: snapshot.position || 0,
+      externalDuration: snapshot.duration || 0,
+      playIndex: snapshot.currentIndex,
+      soundValue,
+      currentAudioVolume: soundValue,
+      loading: false,
+      canPlay: snapshot.currentIndex >= 0,
+      musicSrc: '',
+    })
+  }
+
+  initExternalPlayback = () => {
+    const adapter = this.props.externalPlayback
+
+    this.externalUnmounted = false
+    this.syncExternalPlayback(adapter.getState())
+
+    this.unsubscribeExternalPlayback = adapter.subscribe((snapshot, event) => {
+      if (event === 'error') {
+        this.reportExternalPlaybackError(
+          adapter.lastError || new Error('External playback error'),
+        )
+        return
+      }
+
+      this.syncExternalPlayback(snapshot)
+    })
+  }
+
   get audioDuration() {
+    if (this.props.externalPlayback) {
+      return this.state.externalDuration || 0
+    }
+
     const { audioLists, playId } = this.state
     if (!audioLists.length || !this.audio) {
       return 0
@@ -718,15 +773,17 @@ export default class ReactJkMusicPlayer extends PureComponent {
             </div>
           </Draggable>
         )}
-        <audio
-          className="music-player-audio"
-          title={audioTitle}
-          {...preloadState}
-          src={musicSrc}
-          ref={(node) => {
-            this.audio = node
-          }}
-        />
+        {!this.props.externalPlayback && (
+          <audio
+            className="music-player-audio"
+            title={audioTitle}
+            {...preloadState}
+            src={musicSrc}
+            ref={(node) => {
+              this.audio = node
+            }}
+          />
+        )}
       </div>,
       container,
     )
@@ -1077,6 +1134,13 @@ export default class ReactJkMusicPlayer extends PureComponent {
   }
 
   setAudioVolume = (volumeBarValue) => {
+    if (this.props.externalPlayback) {
+      return this.runExternalCommand(
+        'setVolume',
+        this.getListeningVolume(volumeBarValue),
+      )
+    }
+
     this.getLocalAudioAdapter().setVolume(
       this.getListeningVolume(volumeBarValue),
     )
@@ -1247,6 +1311,10 @@ export default class ReactJkMusicPlayer extends PureComponent {
   }
 
   onTogglePlay = () => {
+    if (this.props.externalPlayback) {
+      return this.runExternalCommand('togglePlay')
+    }
+
     this.setState({ isAudioSeeking: false })
     if (this.state.audioLists.length >= 1) {
       const { fadeIn, fadeOut } = this.props.volumeFade || {}
@@ -1565,6 +1633,10 @@ export default class ReactJkMusicPlayer extends PureComponent {
   }
 
   onPlayPrevAudio = () => {
+    if (this.props.externalPlayback) {
+      return this.runExternalCommand('playPrev')
+    }
+
     const { restartCurrentOnPrev } = this.props
     if (
       restartCurrentOnPrev &&
@@ -1578,6 +1650,10 @@ export default class ReactJkMusicPlayer extends PureComponent {
   }
 
   onPlayNextAudio = () => {
+    if (this.props.externalPlayback) {
+      return this.runExternalCommand('playNext')
+    }
+
     this.audioPrevAndNextBasePlayHandle(true)
   }
 
@@ -2476,6 +2552,10 @@ export default class ReactJkMusicPlayer extends PureComponent {
   }
 
   componentDidUpdate(_, prevState) {
+    if (this.props.externalPlayback) {
+      return
+    }
+
     if (prevState.musicSrc !== this.state.musicSrc) {
       // eslint-disable-next-line react/no-did-update-set-state
       this.setState({ isResetCoverRotate: true })
@@ -2487,6 +2567,12 @@ export default class ReactJkMusicPlayer extends PureComponent {
 
   // eslint-disable-next-line camelcase
   UNSAFE_componentWillReceiveProps(nextProps) {
+    if (this.props.externalPlayback) {
+      this.updateTheme(nextProps.theme)
+      this.updateMode(nextProps.mode)
+      return
+    }
+
     const {
       audioLists,
       playIndex,
@@ -2514,6 +2600,10 @@ export default class ReactJkMusicPlayer extends PureComponent {
 
   // eslint-disable-next-line camelcase
   UNSAFE_componentWillMount() {
+    if (this.props.externalPlayback) {
+      return
+    }
+
     const { audioLists, remember } = this.props
 
     if (Array.isArray(audioLists) && audioLists.length >= 1) {
@@ -2540,6 +2630,16 @@ export default class ReactJkMusicPlayer extends PureComponent {
   }
 
   componentWillUnmount() {
+    if (this.props.externalPlayback) {
+      this.externalUnmounted = true
+      if (this.unsubscribeExternalPlayback) {
+        this.unsubscribeExternalPlayback()
+        this.unsubscribeExternalPlayback = null
+      }
+      this.removeMobileListener()
+      return
+    }
+
     try {
       this.unInstallPlayer()
     } finally {
@@ -2551,6 +2651,13 @@ export default class ReactJkMusicPlayer extends PureComponent {
   }
 
   componentDidMount() {
+    if (this.props.externalPlayback) {
+      this.addMobileListener()
+      this.addSystemThemeListener()
+      this.initExternalPlayback()
+      return
+    }
+
     this.addMobileListener()
     this.addSystemThemeListener()
     this.initPlayer()
