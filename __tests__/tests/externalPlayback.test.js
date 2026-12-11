@@ -138,3 +138,135 @@ describe('External playback', () => {
     expect(adapter.pause).not.toHaveBeenCalled()
   })
 })
+
+describe('External playback metadata', () => {
+  let snapshot
+  let listener
+  let wrapper
+  let player
+
+  const tracks = [
+    {
+      uuid: 'queue-1',
+      trackId: 'track-1',
+      name: 'First It Giveth',
+      singer: 'Queens of the Stone Age',
+      cover: '/cover/album-1',
+      musicSrc: jest.fn(),
+      song: {
+        id: 'track-1',
+        album: 'Songs for the Deaf',
+      },
+    },
+    {
+      uuid: 'queue-2',
+      trackId: 'track-2',
+      name: 'Battery Acid',
+      singer: 'Queens of the Stone Age',
+      cover: '/cover/album-2',
+      musicSrc: jest.fn(),
+      song: {
+        id: 'track-2',
+        album: 'Era Vulgaris',
+      },
+    },
+  ]
+
+  beforeEach(() => {
+    snapshot = {
+      playing: true,
+      position: 25,
+      duration: 198,
+      gain: 0.64,
+      currentIndex: 0,
+    }
+
+    const adapter = {
+      getState: () => snapshot,
+      subscribe: (callback) => {
+        listener = callback
+        return jest.fn()
+      },
+      play: jest.fn(),
+      pause: jest.fn(),
+      togglePlay: jest.fn(),
+      playNext: jest.fn(),
+      playPrev: jest.fn(),
+      playByIndex: jest.fn(),
+      seek: jest.fn(),
+      setVolume: jest.fn(),
+    }
+
+    wrapper = mount(
+      <ReactJkMusicPlayer audioLists={tracks} externalPlayback={adapter} />,
+    )
+
+    player = wrapper.instance()
+  })
+
+  afterEach(() => wrapper.unmount())
+
+  const update = (changes) => {
+    snapshot = { ...snapshot, ...changes }
+    listener(snapshot, 'statuschange')
+  }
+
+  it('displays track title', () => {
+    expect(player.state.name).toBe('First It Giveth')
+  })
+
+  it('displays artist', () => {
+    expect(player.state.singer).toBe('Queens of the Stone Age')
+  })
+
+  it('displays cover', () => {
+    expect(player.state.cover).toBe('/cover/album-1')
+  })
+
+  it('preserves song metadata', () => {
+    expect(player.getBaseAudioInfo().song).toEqual(tracks[0].song)
+  })
+
+  it('updates metadata on automatic track change', () => {
+    update({ currentIndex: 1, position: 0, duration: 246 })
+
+    expect(player.state.name).toBe('Battery Acid')
+    expect(player.state.cover).toBe('/cover/album-2')
+    expect(player.state.playId).toBe('queue-2')
+    expect(player.getBaseAudioInfo().song.album).toBe('Era Vulgaris')
+    expect(player.audioDuration).toBe(246)
+  })
+
+  it('returns current track ID and position', () => {
+    expect(player.getBaseAudioInfo().trackId).toBe('track-1')
+    expect(player.getBaseAudioInfo().currentTime).toBe(25)
+  })
+
+  it('does not request local audio streams', () => {
+    update({ currentIndex: 1 })
+
+    expect(tracks[0].musicSrc).not.toHaveBeenCalled()
+    expect(tracks[1].musicSrc).not.toHaveBeenCalled()
+    expect(wrapper.find('audio').length).toBe(0)
+  })
+
+  it('clears metadata when queue is inactive', () => {
+    update({
+      currentIndex: -1,
+      playing: false,
+      position: 0,
+      duration: 0,
+    })
+
+    expect(player.state.name).toBe('')
+    expect(player.state.cover).toBe('')
+    expect(player.state.canPlay).toBe(false)
+  })
+
+  it('preserves queue item identity', () => {
+    update({ currentIndex: 1 })
+
+    expect(player.state.playId).toBe('queue-2')
+    expect(player.getBaseAudioInfo().uuid).toBe('queue-2')
+  })
+})

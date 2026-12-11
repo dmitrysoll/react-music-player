@@ -224,7 +224,20 @@ export default class ReactJkMusicPlayer extends PureComponent {
     const gain = Math.max(0, Math.min(1, snapshot.gain ?? 1))
     const soundValue = this.getVolumeBarValue(gain)
 
+    const audioLists = this.props.audioLists.map((item, index) => ({
+      ...item,
+      [PLAYER_KEY]: item.uuid || item[PLAYER_KEY] || `external-${index}`,
+    }))
+
+    const track = audioLists[snapshot.currentIndex] || {}
+
     this.setState({
+      audioLists,
+      playId: track[PLAYER_KEY] || this.initPlayId,
+      name: track.name || '',
+      singer: track.singer || '',
+      cover: track.cover || '',
+      lyric: track.lyric || '',
       playing: Boolean(snapshot.playing),
       currentTime: snapshot.position || 0,
       externalDuration: snapshot.duration || 0,
@@ -1265,6 +1278,23 @@ export default class ReactJkMusicPlayer extends PureComponent {
 
   // 返回给使用者的 音乐信息
   getBaseAudioInfo() {
+    if (this.props.externalPlayback) {
+      const snapshot = this.props.externalPlayback.getState()
+      const track = this.state.audioLists[snapshot.currentIndex] || {}
+
+      return {
+        ...track,
+        musicSrc: '',
+        currentTime: snapshot.position || 0,
+        duration: snapshot.duration || 0,
+        volume: this.state.soundValue,
+        paused: !snapshot.playing,
+        ended: false,
+        muted: snapshot.gain === 0,
+        playIndex: snapshot.currentIndex,
+      }
+    }
+
     const {
       cover,
       name,
@@ -2637,6 +2667,7 @@ export default class ReactJkMusicPlayer extends PureComponent {
         this.unsubscribeExternalPlayback = null
       }
       this.removeMobileListener()
+      this.removeSystemThemeListener()
       return
     }
 
