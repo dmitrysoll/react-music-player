@@ -11,6 +11,19 @@ const playModePropTypes = PropTypes.oneOf([
 ])
 
 export default {
+  externalPlayback: PropTypes.shape({
+    getState: PropTypes.func.isRequired,
+    subscribe: PropTypes.func.isRequired,
+    play: PropTypes.func.isRequired,
+    pause: PropTypes.func.isRequired,
+    togglePlay: PropTypes.func.isRequired,
+    playNext: PropTypes.func.isRequired,
+    playPrev: PropTypes.func.isRequired,
+    playByIndex: PropTypes.func.isRequired,
+    seek: PropTypes.func.isRequired,
+    setVolume: PropTypes.func.isRequired,
+  }),
+  onExternalPlaybackError: PropTypes.func,
   audioLists: PropTypes.array.isRequired,
   locale: PropTypes.oneOfType([
     PropTypes.object,

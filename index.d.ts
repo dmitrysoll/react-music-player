@@ -113,7 +113,34 @@ export interface TransformedDownloadAudioInfo {
   mimeType?: string
 }
 
+export interface ExternalPlaybackState {
+  playing: boolean
+  position: number
+  duration: number
+  gain: number
+  currentIndex: number
+  currentTrack?: any
+  entry?: any[]
+}
+
+export interface ExternalPlaybackAdapter {
+  getState(): ExternalPlaybackState
+  subscribe(
+    listener: (state: ExternalPlaybackState, event: string) => void
+  ): () => void
+  play(): void | Promise<unknown>
+  pause(): void | Promise<unknown>
+  togglePlay(): void | Promise<unknown>
+  playNext(): void | Promise<unknown>
+  playPrev(): void | Promise<unknown>
+  playByIndex(index: number, offset?: number): void | Promise<unknown>
+  seek(seconds: number): void | Promise<unknown>
+  setVolume(gain: number): void | Promise<unknown>
+}
+
 export interface ReactJkMusicPlayerProps {
+  externalPlayback?: ExternalPlaybackAdapter | null
+  onExternalPlaybackError?: (error: unknown) => void
   style?: React.CSSProperties
   className?: string
   audioLists: Array<ReactJkMusicPlayerAudioListProps>
