@@ -902,6 +902,20 @@ export default class ReactJkMusicPlayer extends PureComponent {
    * @description: ignore 如果 为 true playId相同则不暂停 适用于 随机播放,重新播放等逻辑
    */
   audioListsPlay = (playId, ignore = false, state = this.state) => {
+    if (this.props.externalPlayback) {
+      const index = this.state.audioLists.findIndex(
+        (audio) => audio[PLAYER_KEY] === playId,
+      )
+
+      if (index < 0) return
+
+      if (index === this.state.playIndex && !ignore) {
+        return this.runExternalCommand('togglePlay')
+      }
+
+      return this.runExternalCommand('playByIndex', index, 0)
+    }
+
     const {
       playId: currentPlayId,
       playing,

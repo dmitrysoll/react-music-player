@@ -269,4 +269,51 @@ describe('External playback metadata', () => {
     expect(player.state.playId).toBe('queue-2')
     expect(player.getBaseAudioInfo().uuid).toBe('queue-2')
   })
+
+  it('selects another track on the server', async () => {
+    const adapter = player.props.externalPlayback
+
+    await player.audioListsPlay('queue-2')
+
+    expect(adapter.playByIndex).toHaveBeenCalledWith(1, 0)
+    expect(adapter.togglePlay).not.toHaveBeenCalled()
+  })
+
+  it('toggles playback when selecting the current track', async () => {
+    const adapter = player.props.externalPlayback
+
+    await player.audioListsPlay('queue-1')
+
+    expect(adapter.togglePlay).toHaveBeenCalledTimes(1)
+    expect(adapter.playByIndex).not.toHaveBeenCalled()
+  })
+
+  it('ignores unknown queue items', async () => {
+    const adapter = player.props.externalPlayback
+
+    await player.audioListsPlay('unknown-track')
+
+    expect(adapter.playByIndex).not.toHaveBeenCalled()
+    expect(adapter.togglePlay).not.toHaveBeenCalled()
+  })
+
+  it('restarts current track when ignore is enabled', async () => {
+    const adapter = player.props.externalPlayback
+
+    await player.audioListsPlay('queue-1', true)
+
+    expect(adapter.playByIndex).toHaveBeenCalledWith(0, 0)
+    expect(adapter.togglePlay).not.toHaveBeenCalled()
+  })
+
+  it('waits for server confirmation before changing track', async () => {
+    await player.audioListsPlay('queue-2')
+
+    expect(player.state.playIndex).toBe(0)
+
+    update({ currentIndex: 1, position: 0 })
+
+    expect(player.state.playIndex).toBe(1)
+    expect(player.state.name).toBe('Battery Acid')
+  })
 })
