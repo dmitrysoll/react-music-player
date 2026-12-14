@@ -38,6 +38,8 @@ describe('External playback', () => {
       playByIndex: jest.fn(),
       seek: jest.fn(),
       setVolume: jest.fn(),
+      removeTrack: jest.fn(),
+      clearQueue: jest.fn(),
     }
 
     wrapper = mount(
@@ -195,6 +197,8 @@ describe('External playback metadata', () => {
       playByIndex: jest.fn(),
       seek: jest.fn(),
       setVolume: jest.fn(),
+      removeTrack: jest.fn(),
+      clearQueue: jest.fn(),
     }
 
     wrapper = mount(
@@ -268,6 +272,80 @@ describe('External playback metadata', () => {
 
     expect(player.state.playId).toBe('queue-2')
     expect(player.getBaseAudioInfo().uuid).toBe('queue-2')
+  })
+
+  it('removes a track through the external adapter', async () => {
+    const adapter = player.props.externalPlayback
+    const event = { stopPropagation: jest.fn() }
+
+    await player.onDeleteAudioLists('queue-2')(event)
+
+    expect(event.stopPropagation).toHaveBeenCalled()
+    expect(adapter.removeTrack).toHaveBeenCalledWith(1)
+    expect(player.state.audioLists.length).toBe(2)
+    expect(adapter.playByIndex).not.toHaveBeenCalled()
+  })
+
+  it('ignores removal of unknown queue items', async () => {
+    const adapter = player.props.externalPlayback
+
+    await player.onDeleteAudioLists('unknown')({
+      stopPropagation: jest.fn(),
+    })
+
+    expect(adapter.removeTrack).not.toHaveBeenCalled()
+  })
+
+  it('clears the queue through the external adapter', async () => {
+    const adapter = player.props.externalPlayback
+
+    await player.clearAudioLists()
+
+    expect(adapter.clearQueue).toHaveBeenCalledTimes(1)
+    expect(player.state.audioLists.length).toBe(2)
+    expect(adapter.pause).not.toHaveBeenCalled()
+  })
+
+  it('routes the delete-all button to the external adapter', async () => {
+    const adapter = player.props.externalPlayback
+
+    await player.onDeleteAudioLists()({
+      stopPropagation: jest.fn(),
+    })
+
+    expect(adapter.clearQueue).toHaveBeenCalledTimes(1)
+  })
+
+  it('synchronizes the queue when server props change', () => {
+    snapshot = {
+      ...snapshot,
+      currentIndex: 0,
+    }
+
+    wrapper.setProps({
+      audioLists: [tracks[1]],
+    })
+
+    expect(player.state.audioLists.length).toBe(1)
+    expect(player.state.playId).toBe('queue-2')
+    expect(player.state.name).toBe('Battery Acid')
+  })
+
+  it('synchronizes an empty server queue', () => {
+    snapshot = {
+      ...snapshot,
+      currentIndex: -1,
+      playing: false,
+      position: 0,
+      duration: 0,
+    }
+
+    wrapper.setProps({ audioLists: [] })
+
+    expect(player.state.audioLists.length).toBe(0)
+    expect(player.state.playing).toBe(false)
+    expect(player.state.name).toBe('')
+    expect(player.state.canPlay).toBe(false)
   })
 
   it('selects another track on the server', async () => {

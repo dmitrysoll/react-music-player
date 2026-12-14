@@ -218,13 +218,13 @@ export default class ReactJkMusicPlayer extends PureComponent {
     }
   }
 
-  syncExternalPlayback = (snapshot) => {
+  syncExternalPlayback = (snapshot, props = this.props) => {
     if (this.externalUnmounted) return
 
     const gain = Math.max(0, Math.min(1, snapshot.gain ?? 1))
     const soundValue = this.getVolumeBarValue(gain)
 
-    const audioLists = this.props.audioLists.map((item, index) => ({
+    const audioLists = props.audioLists.map((item, index) => ({
       ...item,
       [PLAYER_KEY]: item.uuid || item[PLAYER_KEY] || `external-${index}`,
     }))
@@ -1013,12 +1013,31 @@ export default class ReactJkMusicPlayer extends PureComponent {
   }
 
   clearAudioLists = () => {
+    if (this.props.externalPlayback) {
+      return this.runExternalCommand('clearQueue')
+    }
+
     this.props.onAudioListsChange && this.props.onAudioListsChange('', [], {})
     this.resetAudioStatus()
   }
 
   onDeleteAudioLists = (audioId) => (e) => {
     e.stopPropagation()
+
+    if (this.props.externalPlayback) {
+      if (!audioId) {
+        return this.clearAudioLists()
+      }
+
+      const index = this.state.audioLists.findIndex(
+        (audio) => audio[PLAYER_KEY] === audioId,
+      )
+
+      if (index < 0) return
+
+      return this.runExternalCommand('removeTrack', index)
+    }
+
     // 如果不 传 id  删除全部
     const { audioLists, playId } = this.state
     if (audioLists.length < 1) {
@@ -2614,6 +2633,14 @@ export default class ReactJkMusicPlayer extends PureComponent {
     if (this.props.externalPlayback) {
       this.updateTheme(nextProps.theme)
       this.updateMode(nextProps.mode)
+
+      if (nextProps.audioLists !== this.props.audioLists) {
+        this.syncExternalPlayback(
+          this.props.externalPlayback.getState(),
+          nextProps,
+        )
+      }
+
       return
     }
 

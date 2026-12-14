@@ -136,6 +136,8 @@ export interface ExternalPlaybackAdapter {
   playByIndex(index: number, offset?: number): void | Promise<unknown>
   seek(seconds: number): void | Promise<unknown>
   setVolume(gain: number): void | Promise<unknown>
+  removeTrack(index: number): void | Promise<unknown>
+  clearQueue(): void | Promise<unknown>
 }
 
 export interface ReactJkMusicPlayerProps {
