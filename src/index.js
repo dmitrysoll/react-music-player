@@ -287,6 +287,8 @@ export default class ReactJkMusicPlayer extends PureComponent {
   }
 
   get isAudioCanPlay() {
+    if (this.props.suspendAutoplay) return false
+
     const { autoPlay } = this.props
     const { isInitAutoPlay, isAutoPlayWhenUserClicked, canPlay } = this.state
     return canPlay && (isInitAutoPlay || autoPlay || isAutoPlayWhenUserClicked)
@@ -1549,7 +1551,9 @@ export default class ReactJkMusicPlayer extends PureComponent {
     if (isLoaded || readyState >= AUDIO_READY_STATE.HAVE_FUTURE_DATA) {
       const { playing } = this.getLastPlayStatus()
       const isLastPause = remember && !isInitRemember && !playing
-      const canPlay = remember ? !isLastPause : this.isAudioCanPlay
+      const canPlay =
+        !this.props.suspendAutoplay &&
+        (remember ? !isLastPause : this.isAudioCanPlay)
       this.setState(
         {
           playing: canPlay,
@@ -1924,6 +1928,8 @@ export default class ReactJkMusicPlayer extends PureComponent {
   }
 
   play = () => {
+    if (this.props.suspendAutoplay) return
+
     // https://developers.google.com/web/updates/2017/06/play-request-was-interrupted
     const playPromise = this.getLocalAudioAdapter().play()
     if (playPromise && playPromise.then) {
@@ -1938,6 +1944,8 @@ export default class ReactJkMusicPlayer extends PureComponent {
   }
 
   mockAutoPlayForMobile = () => {
+    if (this.props.suspendAutoplay) return
+
     if (this.props.autoPlay && !this.state.playing) {
       this.audio.load()
       this.play()

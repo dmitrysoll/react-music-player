@@ -38,6 +38,7 @@ export default {
   autoPlay: PropTypes.bool,
   clearPriorAudioLists: PropTypes.bool,
   autoPlayInitLoadPlayList: PropTypes.bool,
+  suspendAutoplay: PropTypes.bool,
   playModeText: PropTypes.object,
   panelTitle: PropTypes.string,
   closeText: PropTypes.oneOfType([PropTypes.string, PropTypes.object]),

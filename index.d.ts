@@ -236,6 +236,7 @@ export interface ReactJkMusicPlayerProps {
   ) => Promise<TransformedDownloadAudioInfo>
   clearPriorAudioLists?: boolean
   autoPlayInitLoadPlayList?: boolean
+  suspendAutoplay?: boolean
   spaceBar?: boolean
   onBeforeDestroy?: (
     currentPlayId: string,
