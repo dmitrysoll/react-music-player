@@ -143,7 +143,6 @@ exports[`<ReactJkMusicPlayer/> should render a <ReactJkMusicPlayer/> components 
   </div>
   <audio
     class="music-player-audio"
-    src=""
     title=""
   />
 </div>

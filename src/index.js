@@ -793,7 +793,7 @@ export default class ReactJkMusicPlayer extends PureComponent {
             className="music-player-audio"
             title={audioTitle}
             {...preloadState}
-            src={musicSrc}
+            src={musicSrc || undefined}
             ref={(node) => {
               this.audio = node
             }}
@@ -1556,7 +1556,7 @@ export default class ReactJkMusicPlayer extends PureComponent {
         (remember ? !isLastPause : this.isAudioCanPlay)
       this.setState(
         {
-          playing: canPlay,
+          playing: canPlay || !this.audio.paused,
           loading: false,
         },
         () => {

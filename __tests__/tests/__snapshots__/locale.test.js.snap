@@ -265,7 +265,6 @@ exports[`Locale test should render default locale with en_US 1`] = `
           </div>
           <audio
             class="music-player-audio"
-            src=""
             title=""
           />
         </div>
@@ -679,7 +678,6 @@ exports[`Locale test should render default locale with en_US 1`] = `
       </Memo(PlayModel)>
       <audio
         className="music-player-audio"
-        src=""
         title=""
       />
     </div>
@@ -952,7 +950,6 @@ exports[`Locale test should render locale with zh_CN 1`] = `
           </div>
           <audio
             class="music-player-audio"
-            src=""
             title=""
           />
         </div>
@@ -1117,7 +1114,6 @@ exports[`Locale test should render locale with zh_CN 1`] = `
           </div>
           <audio
             class="music-player-audio"
-            src=""
             title=""
           />
         </div>
@@ -1531,7 +1527,6 @@ exports[`Locale test should render locale with zh_CN 1`] = `
       </Memo(PlayModel)>
       <audio
         className="music-player-audio"
-        src=""
         title=""
       />
     </div>
